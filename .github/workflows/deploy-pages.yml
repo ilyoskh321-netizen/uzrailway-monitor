@@ -6,6 +6,7 @@ on:
     paths:
       - "public/**"
       - "config/watches.json"
+      - "config/stations.json"
       - "scripts/check-tickets.mjs"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:

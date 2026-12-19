@@ -473,8 +473,10 @@
       showToast('В results.json пока нет маршрутов для импорта.', 'info');
       return;
     }
+    const explicitOnly = lastSnapshot.results.filter((r) => !String(r.id || '').startsWith('auto-'));
+    const sourceList = explicitOnly.length ? explicitOnly : lastSnapshot.results.slice(0, 5);
     let added = 0;
-    for (const r of lastSnapshot.results) {
+    for (const r of sourceList) {
       const exists = state.watches.some((w) => w.id === r.id || (w.depCode === r.depCode && w.arvCode === r.arvCode && w.date === r.date));
       if (exists) continue;
       state.watches.push({
@@ -499,9 +501,9 @@
     if (added > 0) {
       saveState();
       renderAll();
-      showToast(`Импортировано маршрутов: ${added}`, 'success');
+      showToast(`Импортировано основных маршрутов: ${added}`, 'success');
     } else {
-      showToast('Все маршруты из results.json уже добавлены.', 'info');
+      showToast('Основные маршруты из config/watches.json уже добавлены. Остальные 272 пары доступны при добавлении вручную.', 'info');
     }
   }
 
@@ -538,20 +540,28 @@
           };
         } else {
           const item = matchWatchInSnapshot(watch, snap);
-          if (!item) {
+          if (!item && (snap.mode || 'demo') === 'demo') {
+            // Для нестандартных кодов станций в демо-режиме показываем локальную симуляцию вместо ошибки
+            result = runLocalDemoCheck(forceSeats);
+            result.source = 'github_actions';
+            result.message = 'Демо-проверка (пользовательский код станции, не из config/stations.json).';
+          } else if (!item) {
             result = {
               status: 'error',
               source: 'github_actions',
               checkedAt: snap.generatedAt,
-              message: 'Маршрут не найден в config/watches.json (results.json). Нажмите «Подтянуть маршруты» или добавьте его в config/watches.json.',
+              message: 'Маршрут не найден в config/watches.json (results.json). Добавьте его в config/watches.json для опроса реального API.',
               trains: []
             };
           } else {
+            const dateNote = item.date && watch.date && item.date !== watch.date
+              ? ` (базовый снапшот на ${formatDateRu(item.date)})`
+              : '';
             result = {
               status: item.status || 'ok',
               source: item.source === 'custom_api' ? 'custom_api' : 'github_actions',
               checkedAt: item.checkedAt || snap.generatedAt,
-              message: item.message || 'Данные загружены из results.json',
+              message: (item.message || 'Данные загружены из results.json') + dateNote,
               trains: Array.isArray(item.trains) ? item.trains : []
             };
           }

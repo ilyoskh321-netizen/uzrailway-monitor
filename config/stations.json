@@ -1,0 +1,19 @@
+[
+  { "code": "2900000", "name": "Ташкент (Центральный)", "region": "tashkent" },
+  { "code": "2900001", "name": "Ташкент (Северный)", "region": "tashkent" },
+  { "code": "2900002", "name": "Ташкент (Южный)", "region": "tashkent" },
+  { "code": "2900700", "name": "Самарканд", "region": "central" },
+  { "code": "2900800", "name": "Бухара", "region": "west" },
+  { "code": "2900172", "name": "Хива", "region": "khorezm" },
+  { "code": "2900790", "name": "Ургенч", "region": "khorezm" },
+  { "code": "2900970", "name": "Нукус", "region": "karakalpakstan" },
+  { "code": "2900680", "name": "Андижан", "region": "fergana" },
+  { "code": "2900930", "name": "Навои", "region": "west" },
+  { "code": "2900720", "name": "Джизак", "region": "central" },
+  { "code": "2900750", "name": "Карши", "region": "south" },
+  { "code": "2900255", "name": "Термез", "region": "south" },
+  { "code": "2900850", "name": "Коканд", "region": "fergana" },
+  { "code": "2900865", "name": "Маргилан", "region": "fergana" },
+  { "code": "2900880", "name": "Наманган", "region": "fergana" },
+  { "code": "2900710", "name": "Гулистан", "region": "central" }
+]

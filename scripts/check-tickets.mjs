@@ -5,20 +5,30 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 const configPath = path.join(rootDir, 'config', 'watches.json');
+const stationsPath = path.join(rootDir, 'config', 'stations.json');
 const outputPath = path.join(rootDir, 'public', 'results.json');
 
 const DEFAULT_BODY_TEMPLATE = '{"directions":{"forward":{"date":"{{date}}","depStationCode":"{{depCode}}","arvStationCode":"{{arvCode}}"}}}';
 
-function readWatches() {
-  if (!fs.existsSync(configPath)) {
-    throw new Error(`Файл конфигурации не найден: ${configPath}`);
+function readJsonArray(filePath, label) {
+  if (!fs.existsSync(filePath)) {
+    throw new Error(`Файл конфигурации не найден: ${filePath}`);
   }
-  const raw = fs.readFileSync(configPath, 'utf8');
+  const raw = fs.readFileSync(filePath, 'utf8');
   const parsed = JSON.parse(raw);
   if (!Array.isArray(parsed)) {
-    throw new Error('config/watches.json должен содержать JSON-массив маршрутов.');
+    throw new Error(`${label} должен содержать JSON-массив.`);
   }
-  return parsed.filter((w) => w && w.enabled !== false);
+  return parsed;
+}
+
+function readWatches() {
+  return readJsonArray(configPath, 'config/watches.json').filter((w) => w && w.enabled !== false);
+}
+
+function readStations() {
+  if (!fs.existsSync(stationsPath)) return [];
+  return readJsonArray(stationsPath, 'config/stations.json').filter((s) => s && s.code && s.name);
 }
 
 function resolveMode() {
@@ -102,12 +112,69 @@ function randomInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
-function checkDemo(watch) {
-  const roll = randomInt(0, 99);
-  const hasAfro = roll >= 60;
-  const hasSharq = roll >= 45;
-  const hasNight = roll >= 50;
+function addDaysIso(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
 
+function buildDemoTrains(depCode, arvCode) {
+  const roll = randomInt(0, 99);
+  const hasHighSpeed = ['2900000', '2900001', '2900002', '2900700', '2900800', '2900930', '2900750', '2900720'].includes(depCode)
+    && ['2900000', '2900001', '2900002', '2900700', '2900800', '2900930', '2900750', '2900720'].includes(arvCode);
+  const isFergana = ['2900680', '2900850', '2900865', '2900880'].includes(depCode)
+    || ['2900680', '2900850', '2900865', '2900880'].includes(arvCode);
+
+  const hasFast = roll >= 55;
+  const hasDay = roll >= 40;
+  const hasNight = roll >= 48;
+
+  const trains = [];
+
+  if (hasHighSpeed) {
+    trains.push({
+      number: '760Ф',
+      brand: 'Afrosiyob',
+      depTime: '07:28',
+      arvTime: '09:41',
+      duration: '2 ч 13 мин',
+      cars: [
+        { type: 'Эконом', freeSeats: hasFast ? randomInt(1, 9) : 0, price: 250000 },
+        { type: 'Бизнес', freeSeats: hasFast && Math.random() > 0.45 ? randomInt(1, 4) : 0, price: 390000 },
+        { type: 'VIP', freeSeats: roll >= 90 ? randomInt(1, 2) : 0, price: 560000 }
+      ]
+    });
+  }
+
+  trains.push({
+    number: isFergana ? '062Ф' : '012Ф',
+    brand: isFergana ? "O'zbekiston" : 'Sharq',
+    depTime: isFergana ? '08:05' : '09:00',
+    arvTime: isFergana ? '13:45' : '12:55',
+    duration: isFergana ? '5 ч 40 мин' : '3 ч 55 мин',
+    cars: [
+      { type: 'Сидячий', freeSeats: hasDay ? randomInt(1, 14) : 0, price: 145000 },
+      { type: 'Купе', freeSeats: hasDay && Math.random() > 0.55 ? randomInt(1, 6) : 0, price: 215000 }
+    ]
+  });
+
+  trains.push({
+    number: '058Ф',
+    brand: 'Скорый',
+    depTime: '21:10',
+    arvTime: '03:20',
+    duration: '6 ч 10 мин',
+    cars: [
+      { type: 'Плацкарт', freeSeats: hasNight ? randomInt(1, 12) : 0, price: 128000 },
+      { type: 'Купе', freeSeats: hasNight && Math.random() > 0.5 ? randomInt(1, 6) : 0, price: 195000 },
+      { type: 'СВ', freeSeats: roll >= 85 ? randomInt(1, 2) : 0, price: 365000 }
+    ]
+  });
+
+  return trains;
+}
+
+function checkDemo(watch) {
   return {
     id: watch.id,
     depCode: String(watch.depCode),
@@ -122,44 +189,41 @@ function checkDemo(watch) {
     status: 'ok',
     httpCode: 200,
     message: 'Демо-проверка выполнена через GitHub Actions.',
-    trains: [
-      {
-        number: '760Ф',
-        brand: 'Afrosiyob',
-        depTime: '07:28',
-        arvTime: '09:41',
-        duration: '2 ч 13 мин',
-        cars: [
-          { type: 'Эконом', freeSeats: hasAfro ? randomInt(1, 8) : 0, price: 250000 },
-          { type: 'Бизнес', freeSeats: hasAfro && Math.random() > 0.45 ? randomInt(1, 4) : 0, price: 390000 },
-          { type: 'VIP', freeSeats: 0, price: 560000 }
-        ]
-      },
-      {
-        number: '012Ф',
-        brand: 'Sharq',
-        depTime: '09:00',
-        arvTime: '12:20',
-        duration: '3 ч 20 мин',
-        cars: [
-          { type: 'Сидячий', freeSeats: hasSharq ? randomInt(1, 12) : 0, price: 145000 },
-          { type: 'Купе', freeSeats: hasSharq && Math.random() > 0.6 ? randomInt(1, 5) : 0, price: 210000 }
-        ]
-      },
-      {
-        number: '058Ф',
-        brand: 'Скорый',
-        depTime: '21:10',
-        arvTime: '01:05',
-        duration: '3 ч 55 мин',
-        cars: [
-          { type: 'Плацкарт', freeSeats: hasNight ? randomInt(1, 10) : 0, price: 128000 },
-          { type: 'Купе', freeSeats: hasNight && Math.random() > 0.5 ? randomInt(1, 6) : 0, price: 195000 },
-          { type: 'СВ', freeSeats: 0, price: 365000 }
-        ]
-      }
-    ]
+    trains: buildDemoTrains(String(watch.depCode), String(watch.arvCode))
   };
+}
+
+function buildAllDemoWatches(explicitWatches, stations) {
+  const defaultDate = addDaysIso(3);
+  const byPair = new Map();
+  const list = [];
+
+  for (const w of explicitWatches) {
+    const key = `${w.depCode}->${w.arvCode}`;
+    byPair.set(key, w);
+    list.push(w);
+  }
+
+  for (const dep of stations) {
+    for (const arv of stations) {
+      if (dep.code === arv.code) continue;
+      const key = `${dep.code}->${arv.code}`;
+      if (byPair.has(key)) continue;
+      list.push({
+        id: `auto-${dep.code}-${arv.code}`,
+        depCode: dep.code,
+        depName: dep.name,
+        arvCode: arv.code,
+        arvName: arv.name,
+        date: defaultDate,
+        carType: 'any',
+        minSeats: 1,
+        enabled: true
+      });
+    }
+  }
+
+  return list;
 }
 
 async function checkCustomApi(watch) {
@@ -293,15 +357,28 @@ async function checkCustomApi(watch) {
 
 async function main() {
   const mode = resolveMode();
-  const watches = readWatches();
+  const explicitWatches = readWatches();
+  const stations = readStations();
+
+  // В демо-режиме покрываем все пары между станциями из config/stations.json (17×16 = 272 маршрута),
+  // а в custom_api опрашиваем только явно указанные в config/watches.json, чтобы не перегружать API.
+  const watches = mode === 'demo' && stations.length > 0
+    ? buildAllDemoWatches(explicitWatches, stations)
+    : explicitWatches;
+
   const results = [];
 
-  console.log(`UzRailway Monitor check-tickets: mode=${mode}, watches=${watches.length}`);
+  console.log(`UzRailway Monitor check-tickets: mode=${mode}, stations=${stations.length}, routes=${watches.length}`);
 
   for (const watch of watches) {
     const res = mode === 'custom_api' ? await checkCustomApi(watch) : checkDemo(watch);
     results.push(res);
-    console.log(`- ${res.depName} -> ${res.arvName} (${res.date}): ${res.status} (${res.message})`);
+    if (results.length <= 5 || mode === 'custom_api') {
+      console.log(`- ${res.depName} -> ${res.arvName} (${res.date}): ${res.status}`);
+    }
+  }
+  if (mode === 'demo' && results.length > 5) {
+    console.log(`... и ещё ${results.length - 5} маршрутов сгенерировано (всего ${results.length}).`);
   }
 
   const snapshot = {
@@ -309,15 +386,17 @@ async function main() {
     generatedAt: new Date().toISOString(),
     mode,
     source: 'github_actions',
+    stationCount: stations.length,
+    routeCount: results.length,
     note: mode === 'demo'
-      ? 'Демо-режим (симуляция). Задайте Secret UZRAILWAY_API_URL для подключения официального партнёрского API.'
-      : 'Снапшот обновлён через подключаемый API-адаптер в GitHub Actions.',
+      ? `Демо-режим: сгенерированы все ${results.length} маршрутов между ${stations.length} станциями UzRailway. Задайте Secret UZRAILWAY_API_URL для подключения официального партнёрского API.`
+      : 'Снапшот обновлён через подключаемый API-адаптер в GitHub Actions (маршруты из config/watches.json).',
     results
   };
 
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-  fs.writeFileSync(outputPath, JSON.stringify(snapshot, null, 2) + '\n', 'utf8');
-  console.log(`Сохранено: ${outputPath}`);
+  fs.writeFileSync(outputPath, JSON.stringify(snapshot) + '\n', 'utf8');
+  console.log(`Сохранено: ${outputPath} (${Math.round(fs.statSync(outputPath).size / 1024)} KB)`);
 }
 
 main().catch((err) => {
