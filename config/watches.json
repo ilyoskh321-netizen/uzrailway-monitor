@@ -1,0 +1,24 @@
+[
+  {
+    "id": "watch-tash-sam",
+    "depCode": "2900000",
+    "depName": "Ташкент (Центральный)",
+    "arvCode": "2900700",
+    "arvName": "Самарканд",
+    "date": "2026-12-22",
+    "carType": "any",
+    "minSeats": 1,
+    "enabled": true
+  },
+  {
+    "id": "watch-tash-buh",
+    "depCode": "2900000",
+    "depName": "Ташкент (Центральный)",
+    "arvCode": "2900800",
+    "arvName": "Бухара",
+    "date": "2026-12-26",
+    "carType": "Купе",
+    "minSeats": 2,
+    "enabled": true
+  }
+]

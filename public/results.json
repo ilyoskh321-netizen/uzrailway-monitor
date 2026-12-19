@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": null,
+  "mode": "demo",
+  "source": "github_actions",
+  "note": "Снапшот ещё не обновлялся через GitHub Actions. Запустите workflow «Check Tickets & Deploy Pages» вручную во вкладке Actions.",
+  "results": []
+}

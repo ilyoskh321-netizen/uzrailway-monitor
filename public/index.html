@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UzRailway Monitor — проверка ж/д билетов по Узбекистану</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="3" width="16" height="15" rx="3" />
+            <path d="M4 11h16" />
+            <path d="M12 3v8" />
+            <path d="m8 18-2 3" />
+            <path d="m16 18 2 3" />
+            <circle cx="8.5" cy="14.5" r="1" fill="currentColor" />
+            <circle cx="15.5" cy="14.5" r="1" fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">UzRailway Monitor</div>
+          <div class="brand-subtitle">Мониторинг билетов по железным дорогам Узбекистана</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="modeBadge" class="status-pill pill-demo">Демо-режим</span>
+        <span id="serverBadge" class="status-pill pill-neutral" title="Статус подключения к локальному PowerShell-серверу">Локальный режим</span>
+        <button id="toggleAutoBtn" class="btn btn-secondary" type="button">
+          <span id="toggleAutoDot" class="live-dot"></span>
+          <span id="toggleAutoLabel">Автопроверка: вкл</span>
+        </button>
+        <button id="checkAllBtn" class="btn btn-primary" type="button">Проверить все</button>
+      </div>
+    </header>
+
+    <div id="infoBanner" class="notice-banner">
+      <div class="notice-content">
+        <strong>Важно о доступе к UzRailway:</strong>
+        <span>
+          Официальный сайт <code>eticket.railway.uz</code> перенаправляет на <code>eticket.uzrailpass.uz</code>.
+          Прямые автоматические запросы к его внутреннему API сейчас блокируются антибот-проверкой (<code>403 RISK_FLOW_REQUIRED</code>),
+          а публичного API у перевозчика нет. Этот сайт не обходит защиту: в нём доступен <b>демо-режим</b>,
+          <b>адаптер для официального B2B/партнёрского API</b> и прямые ссылки для быстрой ручной проверки.
+        </span>
+      </div>
+      <div class="notice-actions">
+        <a class="btn btn-ghost btn-sm" href="https://eticket.uzrailpass.uz/ru/home" target="_blank" rel="noopener noreferrer">Открыть eticket.uzrailpass.uz ↗</a>
+        <button id="dismissBannerBtn" class="icon-btn" type="button" title="Скрыть уведомление" aria-label="Скрыть">✕</button>
+      </div>
+    </div>
+
+    <section class="stats-grid" aria-label="Сводка мониторинга">
+      <div class="stat-card">
+        <div class="stat-label">Активные маршруты</div>
+        <div class="stat-value" id="statActive">0</div>
+        <div class="stat-hint" id="statTotal">Всего: 0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Маршруты с местами</div>
+        <div class="stat-value stat-green" id="statAvailable">0</div>
+        <div class="stat-hint" id="statSeatsTotal">Свободных мест: 0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Выполнено проверок</div>
+        <div class="stat-value" id="statChecks">0</div>
+        <div class="stat-hint" id="statLastCheck">Ещё не запускались</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Ближайшая проверка</div>
+        <div class="stat-value stat-mono" id="statCountdown">—</div>
+        <div class="stat-hint" id="statCountdownHint">Автопроверка активна</div>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Разделы">
+      <button class="tab-btn active" data-tab="watches" role="tab" aria-selected="true" type="button">Маршруты</button>
+      <button class="tab-btn" data-tab="api" role="tab" aria-selected="false" type="button">Источник данных и API</button>
+      <button class="tab-btn" data-tab="alerts" role="tab" aria-selected="false" type="button">Уведомления и звук</button>
+      <button class="tab-btn" data-tab="history" role="tab" aria-selected="false" type="button">Журнал проверок <span id="historyCount" class="tab-count">0</span></button>
+    </nav>
+
+    <main>
+      <!-- Вкладка: Маршруты -->
+      <section id="tab-watches" class="tab-panel active">
+        <div class="card add-watch-card">
+          <div class="card-header">
+            <h2>Добавить маршрут для отслеживания</h2>
+            <span class="muted">Коды станций — ориентировочные (Экспресс-3); при использовании своего API их можно указать вручную.</span>
+          </div>
+
+          <form id="addWatchForm" class="watch-form">
+            <div class="route-row">
+              <div class="field">
+                <label for="depSelect">Откуда</label>
+                <select id="depSelect" required></select>
+                <input id="depCustomCode" class="input-compact hidden" type="text" placeholder="Код станции (напр. 2900000)" />
+              </div>
+
+              <button id="swapStationsBtn" class="swap-btn" type="button" title="Поменять станции местами" aria-label="Поменять станции">⇄</button>
+
+              <div class="field">
+                <label for="arvSelect">Куда</label>
+                <select id="arvSelect" required></select>
+                <input id="arvCustomCode" class="input-compact hidden" type="text" placeholder="Код станции (напр. 2900700)" />
+              </div>
+            </div>
+
+            <div class="params-row">
+              <div class="field">
+                <label for="dateInput">Дата поездки</label>
+                <input id="dateInput" type="date" required />
+              </div>
+              <div class="field">
+                <label for="carTypeSelect">Тип вагона</label>
+                <select id="carTypeSelect">
+                  <option value="any">Любой</option>
+                  <option value="Эконом">Эконом (Afrosiyob)</option>
+                  <option value="Бизнес">Бизнес (Afrosiyob)</option>
+                  <option value="VIP">VIP (Afrosiyob)</option>
+                  <option value="Сидячий">Сидячий</option>
+                  <option value="Плацкарт">Плацкарт</option>
+                  <option value="Купе">Купе</option>
+                  <option value="СВ">СВ</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="minSeatsInput">Мин. мест</label>
+                <input id="minSeatsInput" type="number" min="1" max="50" value="1" required />
+              </div>
+              <div class="field">
+                <label for="intervalInput">Интервал (сек)</label>
+                <input id="intervalInput" type="number" min="15" max="3600" value="60" required />
+              </div>
+              <div class="field field-submit">
+                <button class="btn btn-primary btn-block" type="submit">+ Добавить</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <div id="watchesEmpty" class="card empty-state hidden">
+          <div class="empty-title">Пока нет отслеживаемых маршрутов</div>
+          <p class="muted">Добавьте направление выше (например, Ташкент → Самарканд), чтобы начать периодическую проверку мест.</p>
+        </div>
+
+        <div id="watchesList" class="watches-list"></div>
+      </section>
+
+      <!-- Вкладка: Источник данных и API -->
+      <section id="tab-api" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2>Режим источника данных</h2>
+            <span class="muted">Переключайте между демонстрационной симуляцией и вашим официальным партнёрским API.</span>
+          </div>
+
+          <div class="mode-cards">
+            <label class="mode-card" id="modeCardDemo">
+              <input type="radio" name="sourceMode" value="demo" />
+              <div class="mode-card-body">
+                <div class="mode-card-title">Демо-режим (симуляция)</div>
+                <div class="mode-card-desc">Реалистично имитирует наличие мест на поездах Afrosiyob, Sharq и ночных скорых. Отлично подходит для проверки интерфейса, таймера, уведомлений и звука.</div>
+              </div>
+            </label>
+
+            <label class="mode-card" id="modeCardGithub">
+              <input type="radio" name="sourceMode" value="github_results" />
+              <div class="mode-card-body">
+                <div class="mode-card-title">GitHub Actions (results.json)</div>
+                <div class="mode-card-desc">Читает свежий снапшот <code>./results.json</code>, который периодически обновляет workflow в GitHub Actions. Идеально для GitHub Pages без локального сервера.</div>
+              </div>
+            </label>
+
+            <label class="mode-card" id="modeCardCustom">
+              <input type="radio" name="sourceMode" value="custom_api" />
+              <div class="mode-card-body">
+                <div class="mode-card-title">Подключаемый API-адаптер</div>
+                <div class="mode-card-desc">Отправляет запросы через локальный PowerShell-сервер к указанному вами официальному/B2B-эндпоинту. Защита и антибот-проверки не обходятся.</div>
+              </div>
+            </label>
+          </div>
+
+          <div id="githubSnapshotInfo" class="notice-banner hidden" style="margin-top: 14px; margin-bottom: 0;">
+            <div class="notice-content">
+              <strong>Снапшот <code>results.json</code>:</strong>
+              <span id="githubSnapshotText">Проверяется...</span>
+            </div>
+            <div class="notice-actions">
+              <button id="refreshSnapshotBtn" class="btn btn-secondary btn-sm" type="button">Обновить из results.json</button>
+              <button id="importSnapshotWatchesBtn" class="btn btn-ghost btn-sm" type="button">Подтянуть маршруты</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="customApiFormCard" class="card">
+          <div class="card-header">
+            <h2>Настройки API-адаптера</h2>
+            <span class="muted">Плейсхолдеры: <code>{{depCode}}</code>, <code>{{arvCode}}</code>, <code>{{date}}</code>, <code>{{depName}}</code>, <code>{{arvName}}</code></span>
+          </div>
+
+          <div class="settings-grid">
+            <div class="field span-2">
+              <label for="apiUrlInput">URL эндпоинта</label>
+              <input id="apiUrlInput" type="url" placeholder="https://partner-api.example.uz/v1/trains/search" />
+            </div>
+            <div class="field">
+              <label for="apiMethodSelect">HTTP-метод</label>
+              <select id="apiMethodSelect">
+                <option value="POST">POST</option>
+                <option value="GET">GET</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="apiTimeoutInput">Таймаут (сек)</label>
+              <input id="apiTimeoutInput" type="number" min="3" max="60" value="15" />
+            </div>
+            <div class="field">
+              <label for="apiAuthHeaderInput">Заголовок авторизации</label>
+              <input id="apiAuthHeaderInput" type="text" placeholder="Authorization" />
+            </div>
+            <div class="field">
+              <label for="apiAuthValueInput">Значение ключа / токена</label>
+              <input id="apiAuthValueInput" type="password" placeholder="Bearer ..." autocomplete="off" />
+            </div>
+            <div class="field span-2">
+              <label for="apiExtraHeadersInput">Дополнительные заголовки (по одному на строку: <code>Name: Value</code>)</label>
+              <textarea id="apiExtraHeadersInput" rows="2" placeholder="Accept-Language: ru&#10;X-Client-Id: my-app"></textarea>
+            </div>
+            <div class="field span-2">
+              <label for="apiBodyTemplateInput">Шаблон JSON-тела (для POST)</label>
+              <textarea id="apiBodyTemplateInput" class="code-input" rows="4"></textarea>
+            </div>
+          </div>
+
+          <div class="button-row">
+            <button id="saveApiSettingsBtn" class="btn btn-primary" type="button">Сохранить настройки</button>
+            <button id="testApiBtn" class="btn btn-secondary" type="button">Проверить соединение</button>
+            <span id="apiTestResult" class="inline-result"></span>
+          </div>
+
+          <details class="format-help">
+            <summary>Ожидаемый формат ответа JSON и справка по официальному доступу</summary>
+            <p class="muted">
+              Адаптер автоматически понимает массив поездов в корне, в <code>trains</code>, <code>data.directions.forward.trains</code> или <code>response.directions.forward.trains</code>.
+              Пример минимального ответа:
+            </p>
+            <pre class="code-block">{
+  "trains": [
+    {
+      "number": "760Ф",
+      "brand": "Afrosiyob",
+      "departureDate": "07:28",
+      "arrivalDate": "09:41",
+      "timeOnWay": "2 ч 13 мин",
+      "cars": [
+        { "type": "Эконом", "freeSeats": 4, "price": 250000 }
+      ]
+    }
+  ]
+}</pre>
+            <p class="muted">
+              Для получения официального B2B-доступа к билетам O'zbekiston temir yo'llari можно обратиться на
+              <code>e-ticket@railway.uz</code> или <code>support@railway.uz</code>.
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <!-- Вкладка: Уведомления и звук -->
+      <section id="tab-alerts" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2>Уведомления в браузере и звук</h2>
+            <span class="muted">Срабатывают, когда на маршруте появляются подходящие свободные места (или при симуляции).</span>
+          </div>
+
+          <div class="settings-list">
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Уведомления в браузере (Notification API)</div>
+                <div class="setting-desc" id="notifyPermissionStatus">Статус разрешения: проверяется...</div>
+              </div>
+              <div class="setting-control">
+                <button id="requestNotifyBtn" class="btn btn-secondary btn-sm" type="button">Разрешить</button>
+                <button id="testNotifyBtn" class="btn btn-ghost btn-sm" type="button">Тест</button>
+                <label class="switch">
+                  <input id="browserNotifyToggle" type="checkbox" checked />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Звуковой сигнал при появлении билетов</div>
+                <div class="setting-desc">Генерируется через Web Audio API (внешние аудиофайлы не нужны).</div>
+              </div>
+              <div class="setting-control">
+                <select id="soundStyleSelect" class="select-sm">
+                  <option value="chime">Вокзальный перезвон</option>
+                  <option value="double">Двойной сигнал</option>
+                  <option value="soft">Мягкий импульс</option>
+                </select>
+                <button id="testSoundBtn" class="btn btn-ghost btn-sm" type="button">Прослушать</button>
+                <label class="switch">
+                  <input id="soundEnabledToggle" type="checkbox" checked />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Громкость сигнала</div>
+                <div class="setting-desc">Текущее значение: <span id="volumeLabel">70%</span></div>
+              </div>
+              <div class="setting-control volume-control">
+                <input id="soundVolumeRange" type="range" min="0" max="1" step="0.05" value="0.7" />
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Сбросить все настройки и маршруты</div>
+                <div class="setting-desc">Вернёт демонстрационный список маршрутов и очистит журнал проверок.</div>
+              </div>
+              <div class="setting-control">
+                <button id="resetAllBtn" class="btn btn-danger-outline btn-sm" type="button">Сбросить данные</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Вкладка: Журнал проверок -->
+      <section id="tab-history" class="tab-panel">
+        <div class="card">
+          <div class="card-header history-header">
+            <div>
+              <h2>Журнал проверок</h2>
+              <span class="muted">Хранит до 100 последних проверок по всем маршрутам.</span>
+            </div>
+            <div class="history-tools">
+              <select id="historyFilterSelect" class="select-sm">
+                <option value="all">Все события</option>
+                <option value="found">Только с местами</option>
+                <option value="none">Без мест</option>
+                <option value="error">Ошибки / блокировка</option>
+              </select>
+              <button id="clearHistoryBtn" class="btn btn-ghost btn-sm" type="button">Очистить журнал</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="history-table">
+              <thead>
+                <tr>
+                  <th>Время</th>
+                  <th>Маршрут</th>
+                  <th>Дата</th>
+                  <th>Источник</th>
+                  <th>Статус</th>
+                  <th>Подробности</th>
+                </tr>
+              </thead>
+              <tbody id="historyBody"></tbody>
+            </table>
+          </div>
+          <div id="historyEmpty" class="empty-inline hidden">Записей пока нет.</div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>UzRailway Monitor — локальный инструмент мониторинга. Не связан официально с АО «O'zbekiston temir yo'llari».</span>
+      <a href="https://eticket.uzrailpass.uz/ru/home" target="_blank" rel="noopener noreferrer">Официальный сайт покупки билетов ↗</a>
+    </footer>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

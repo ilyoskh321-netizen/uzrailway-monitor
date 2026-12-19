@@ -1,0 +1,5 @@
+# Локальное состояние PowerShell-сервера (может содержать API-ключи)
+data/state.json
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,65 @@
+name: Check Tickets & Deploy Pages
+
+on:
+  schedule:
+    # Каждые 30 минут (UTC). GitHub Actions может сдвигать запуск на несколько минут.
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode_override:
+        description: "Режим запуска (пусто = авто/Secrets, demo, custom_api)"
+        required: false
+        default: ""
+        type: choice
+        options:
+          - ""
+          - demo
+          - custom_api
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  check-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check tickets and update results.json
+        env:
+          UZRAILWAY_MODE: ${{ inputs.mode_override || secrets.UZRAILWAY_MODE }}
+          UZRAILWAY_API_URL: ${{ secrets.UZRAILWAY_API_URL }}
+          UZRAILWAY_API_METHOD: ${{ secrets.UZRAILWAY_API_METHOD }}
+          UZRAILWAY_API_AUTH_HEADER: ${{ secrets.UZRAILWAY_API_AUTH_HEADER }}
+          UZRAILWAY_API_AUTH_VALUE: ${{ secrets.UZRAILWAY_API_AUTH_VALUE }}
+          UZRAILWAY_API_EXTRA_HEADERS: ${{ secrets.UZRAILWAY_API_EXTRA_HEADERS }}
+          UZRAILWAY_API_BODY_TEMPLATE: ${{ secrets.UZRAILWAY_API_BODY_TEMPLATE }}
+          UZRAILWAY_API_TIMEOUT_SEC: ${{ secrets.UZRAILWAY_API_TIMEOUT_SEC }}
+        run: node scripts/check-tickets.mjs
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "./public"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
