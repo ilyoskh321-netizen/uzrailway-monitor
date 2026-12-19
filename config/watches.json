@@ -11,6 +11,17 @@
     "enabled": true
   },
   {
+    "id": "watch-tash-nav",
+    "depCode": "2900000",
+    "depName": "Ташкент (Центральный)",
+    "arvCode": "2900930",
+    "arvName": "Навои",
+    "date": "2026-12-23",
+    "carType": "any",
+    "minSeats": 1,
+    "enabled": true
+  },
+  {
     "id": "watch-tash-buh",
     "depCode": "2900000",
     "depName": "Ташкент (Центральный)",

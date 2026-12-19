@@ -34,6 +34,11 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Check JS syntax
+        run: |
+          node --check scripts/check-tickets.mjs
+          node --check backend/server.mjs
+
       - name: Generate initial results.json
         env:
           UZRAILWAY_MODE: ${{ secrets.UZRAILWAY_MODE }}

@@ -1,0 +1,14 @@
+{
+  "name": "uzrailway-monitor",
+  "version": "1.0.0",
+  "description": "UzRailway ticket monitor (demo mode + pluggable API adapter, Railway & GitHub Pages)",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node backend/server.mjs",
+    "check": "node scripts/check-tickets.mjs"
+  }
+}

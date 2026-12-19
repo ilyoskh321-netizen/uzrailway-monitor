@@ -120,6 +120,23 @@
           totalFound: 0
         },
         {
+          id: 'watch-tash-nav',
+          depCode: '2900000',
+          depName: 'Ташкент (Центральный)',
+          arvCode: '2900930',
+          arvName: 'Навои',
+          date: addDaysIso(4),
+          carType: 'any',
+          minSeats: 1,
+          intervalSec: 60,
+          enabled: true,
+          lastCheck: null,
+          lastStatus: 'idle',
+          lastMessage: 'Ещё не проверялся',
+          lastTrains: [],
+          totalFound: 0
+        },
+        {
           id: 'watch-tash-buh',
           depCode: '2900000',
           depName: 'Ташкент (Центральный)',

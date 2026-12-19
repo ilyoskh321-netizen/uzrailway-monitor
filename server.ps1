@@ -56,6 +56,24 @@ function Get-DefaultState {
                 demoForceSeats = $false
             },
             [ordered]@{
+                id             = 'watch-tash-nav'
+                depCode        = '2900000'
+                depName        = 'Ташкент (Центральный)'
+                arvCode        = '2900930'
+                arvName        = 'Навои'
+                date           = (Get-Date).AddDays(4).ToString('yyyy-MM-dd')
+                carType        = 'any'
+                minSeats       = 1
+                intervalSec    = 60
+                enabled        = $true
+                lastCheck      = $null
+                lastStatus     = 'idle'
+                lastMessage    = 'Ещё не проверялся'
+                lastTrains     = @()
+                totalFound     = 0
+                demoForceSeats = $false
+            },
+            [ordered]@{
                 id             = 'watch-tash-buh'
                 depCode        = '2900000'
                 depName        = 'Ташкент (Центральный)'

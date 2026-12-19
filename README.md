@@ -34,21 +34,26 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\server.ps1
 - Сохранение маршрутов, настроек и журнала проверок в `data/state.json` (и в `localStorage` при открытии без сервера).
 - Журнал последних 100 проверок с фильтром по статусу.
 
-## Публикация на GitHub Pages + GitHub Actions
+## Публикация на GitHub Pages и Railway.com
 
-Чтобы открывать сайт с любого устройства без локального сервера и обновлять `results.json` по расписанию, следуйте инструкции в [GITHUB_SETUP.md](GITHUB_SETUP.md).
+- **GitHub Pages + GitHub Actions** (`results.json` по расписанию): [GITHUB_SETUP.md](GITHUB_SETUP.md).
+- **Railway.com** (живой Node.js backend-сервер `backend/server.mjs`): [RAILWAY_SETUP.md](RAILWAY_SETUP.md).
 
 ## Структура проекта
 
 ```text
 uzrailway-monitor/
 ├── .github/workflows/
-│   ├── deploy-pages.yml   # Деплой статики и results.json на GitHub Pages
+│   ├── deploy-pages.yml   # Проверка JS, генерация results.json и деплой на Pages
 │   └── check-tickets.yml  # Периодическая проверка (cron каждые 30 мин)
+├── backend/
+│   └── server.mjs         # Node.js 20+ сервер для Railway.com (zero deps)
 ├── config/
 │   └── watches.json       # Маршруты для проверки в GitHub Actions
 ├── scripts/
 │   └── check-tickets.mjs  # Скрипт проверки (Node 20+, без зависимостей)
+├── package.json           # Точка входа npm start для Railway.com
+├── railway.json           # Конфигурация сборки/деплоя и healthcheck Railway
 ├── start.bat              # Запуск локального сервера и открытие браузера
 ├── server.ps1             # Локальный HTTP-сервер (127.0.0.1:8765) и API-адаптер
 ├── data/
